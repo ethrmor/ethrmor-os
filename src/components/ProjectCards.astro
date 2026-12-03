@@ -101,20 +101,6 @@ const host = (url: string) => new URL(url).host;
 									<span class='set'>No. {cardNo(i)}</span>
 								</div>
 								<p class='summary'>{project.data.summary}</p>
-								<dl class='back-stats'>
-									<div>
-										<dt class='label'>Status</dt>
-										<dd>{status[project.data.status]}</dd>
-									</div>
-									<div>
-										<dt class='label'>Year</dt>
-										<dd>{project.data.year}</dd>
-									</div>
-									<div>
-										<dt class='label'>Built with</dt>
-										<dd>{project.data.stack}</dd>
-									</div>
-								</dl>
 								<p class='links'>
 									{project.data.url && (
 										<a class='quiet-link' href={project.data.url}>
@@ -415,24 +401,6 @@ const host = (url: string) => new URL(url).host;
 		color: var(--ink-2);
 		font-size: var(--fs-sm);
 		line-height: 1.55;
-	}
-	.back-stats {
-		display: grid;
-		gap: 0.4rem;
-		margin: 0;
-		font-weight: 600;
-		font-size: var(--fs-sm);
-	}
-	.back-stats div {
-		display: flex;
-		justify-content: space-between;
-		gap: 1rem;
-		border-bottom: 1px dashed var(--line);
-		padding-bottom: 0.35rem;
-	}
-	.back-stats dd {
-		margin: 0;
-		text-align: right;
 	}
 	.links {
 		display: flex;

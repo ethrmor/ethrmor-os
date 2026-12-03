@@ -113,7 +113,7 @@ body {
 }
 
 main {
-  padding-block: clamp(3rem, 2rem + 5vw, 6rem) var(--space-section);
+  padding-block: clamp(3rem, 2rem + 5vw, 6rem) clamp(3rem, 2rem + 4vw, 5rem);
 }
 
 h1,
