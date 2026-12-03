@@ -1,0 +1,67 @@
+---
+title: 'Fixing the dark mode flash with Astro view transitions'
+description: 'Why dark mode flashes white between pages with Astro view transitions, and the small fix.'
+pubDate: 'March 19 2025'
+tags: ['astro', 'css', 'javascript']
+---
+
+Getting dark mode to avoid a white flash on initial page load is a solved problem. You put a tiny inline script in `<head>` that checks `localStorage` and `prefers-color-scheme`, then sets `data-theme="dark"` on `<html>` before the browser paints anything.
+
+Then you turn on Astro's `<ClientRouter />` for view transitions, click a link while in dark mode, and the page flashes bright white between routes before snapping back to dark.
+
+## Why it flashes
+
+On a normal page load, the browser parses `<head>` top to bottom, runs your inline script, and sees `data-theme="dark"` on `<html>` before painting a single pixel.
+
+Client-side navigation through `<ClientRouter />` works differently. When you click a link, Astro fetches the next page's HTML and parses it into a fresh `Document` in memory. Because these are statically rendered pages, the incoming `<html>` tag only has whatever your Astro layout wrote at build time (like `<html lang="en">`). It has no `data-theme` attribute.
+
+When Astro swaps the page, it replaces the attributes on the live `<html>` element with the attributes from the incoming document. That wipes out `data-theme="dark"`. Even if you listen for `astro:after-swap` or `astro:page-load` and put the attribute right back, you are already too late. The view transition API captures the incoming snapshot at the moment of the swap, so the browser crossfades into a light-mode frame and then jumps to dark a split second later.
+
+## Applying the theme before the swap
+
+Astro fires `astro:before-swap` right before the DOM swap happens, and the event object gives you `event.newDocument`. If you set `data-theme` on `event.newDocument.documentElement` inside that listener, the incoming document already has the right attribute before Astro copies attributes over or captures the transition frame.
+
+Here is the script I keep in `<head>` in `BaseLayout.astro`:
+
+```html
+<script is:inline>
+  (() => {
+    const getTheme = () => {
+      let stored = null;
+      try {
+        stored = localStorage.getItem('theme');
+      } catch {}
+      const dark = stored
+        ? stored === 'dark'
+        : matchMedia('(prefers-color-scheme: dark)').matches;
+      return dark ? 'dark' : 'light';
+    };
+
+    const applyTheme = (doc = document) => {
+      doc.documentElement.dataset.theme = getTheme();
+    };
+
+    applyTheme();
+
+    document.addEventListener('astro:before-swap', (event) => {
+      applyTheme(event.newDocument);
+    });
+
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      applyTheme();
+    });
+  })();
+</script>
+```
+
+Keeping `is:inline` on the script stops Astro from bundling it as a deferred module, so it still runs before first paint on a cold load. Because `<ClientRouter />` does not re-run existing inline scripts on client navigations unless you add `data-astro-rerun`, the `astro:before-swap` and `matchMedia` listeners only attach once per session instead of piling up as someone clicks around the site.
+
+Wrapping `localStorage.getItem` in `try/catch` guards against browsers and privacy modes that throw a `SecurityError` when storage is blocked. Without it, an uncaught error would bail out of the IIFE before `astro:before-swap` ever gets registered.
+
+And in the `matchMedia` listener, pass `() => applyTheme()` instead of `applyTheme` directly. `addEventListener` passes the `MediaQueryListEvent` as the first argument, which would override the `doc = document` default and throw when reading `doc.documentElement`.
+
+## Matching the browser canvas
+
+One last thing to check in your CSS is `color-scheme`. On this site, `:root` sets `color-scheme: light` and `:root[data-theme='dark']` sets `color-scheme: dark`. That tells the browser to paint native UI like scrollbars and the underlying page canvas in dark mode too. Without it, a rubber-band overscroll on macOS or iOS (or a fast transition) can still show a white backdrop behind your dark `<body>`.
+
+If you have a theme toggle button in your header that tracks state with `aria-label` or an icon class, sync that separately on `astro:page-load`. The theme attribute itself belongs on `event.newDocument` before the swap ever runs.

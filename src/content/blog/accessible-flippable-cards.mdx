@@ -1,0 +1,110 @@
+---
+title: 'Flippable cards that work with a keyboard and screen readers'
+description: 'How I made the project cards flip without breaking the Tab order or what a screen reader hears.'
+pubDate: 'October 8 2025'
+tags: ['css', 'html', 'javascript', 'a11y']
+---
+
+Most 3D card flip demos stop as soon as the CSS rotates. The animation looks fine with a mouse, then you press Tab and realize your focus ring just disappeared onto a hidden link on the back of an unflipped card. Turn on a screen reader and it reads both sides of every card back to back.
+
+## The markup and 3D CSS
+
+On this site, the project cards flip like trading cards: photo and stats on the front, summary and links on the back. Here is the structure stripped down to the parts that matter:
+
+```html
+<li class="card">
+  <div class="inner">
+    <button type="button" class="face front" aria-label="Project name: flip card for details">
+      <!-- photo, title, and metadata -->
+    </button>
+
+    <div class="face back" inert>
+      <p>Short write-up of the project.</p>
+      <a href="https://example.com">Visit site</a>
+      <button type="button" class="flip-back">Flip back</button>
+    </div>
+  </div>
+</li>
+```
+
+Notice the asymmetry between the two faces. The front face is a real `<button type="button">`, not a `<div>` with a click handler. That gives you keyboard activation on Enter and Space, native focusability, and the right role without bolting on `tabindex="0"` and keydown handlers. The back face is a `<div>` because it holds links and a separate flip-back button, and HTML does not allow nesting interactive elements inside a `<button>`.
+
+For the flip itself, I stack both faces in the same CSS Grid cell instead of using `position: absolute`. That way the card sizes itself to whichever side is taller and never clips text when a description wraps an extra line.
+
+```css
+.card {
+  perspective: 1000px;
+}
+
+.inner {
+  display: grid;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card.is-flipped .inner {
+  transform: rotateY(180deg);
+}
+
+.face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+}
+
+.back {
+  transform: rotateY(180deg);
+}
+```
+
+`perspective` sits on the outer `.card` so the rotation has depth. `.inner` needs `transform-style: preserve-3d` so its children stay in the same 3D space instead of flattening during the turn. Both faces get `backface-visibility: hidden`, and `.back` starts rotated `180deg` so it faces away until `.card` gets `.is-flipped`.
+
+## Hiding the back side with inert
+
+`backface-visibility: hidden` is strictly visual. A face turned away from the viewer is still in the DOM, still focusable, and still announced by assistive tech.
+
+Adding the `inert` attribute to `.back` in the initial HTML fixes all three at once. Anything inside an `inert` element is skipped by the tab order, ignored by pointer events, and removed from the accessibility tree. When the card flips, we swap which face is `inert`:
+
+```js
+document.querySelectorAll('.card').forEach((card) => {
+  const front = card.querySelector('.front');
+  const back = card.querySelector('.back');
+  const flipBack = card.querySelector('.flip-back');
+
+  const flip = (flipped) => {
+    card.classList.toggle('is-flipped', flipped);
+    front.inert = flipped;
+    back.inert = !flipped;
+
+    const target = flipped ? back.querySelector('a, button') : front;
+    target?.focus({ preventScroll: true });
+  };
+
+  front.addEventListener('click', () => flip(true));
+  flipBack.addEventListener('click', () => flip(false));
+
+  card.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && card.classList.contains('is-flipped')) {
+      flip(false);
+    }
+  });
+});
+```
+
+## Focus, Escape, and reduced motion
+
+The `target?.focus({ preventScroll: true })` line is easy to overlook, and without it keyboard navigation breaks right when you flip a card. The moment you set `front.inert = true`, the button you just activated stops being focusable, so browsers drop focus back to `<body>`. Moving focus to the first link or button on `.back` keeps the user inside the card, and returning focus to `front` on flip-back puts them right where they left off. Passing `preventScroll: true` stops the browser from yanking the viewport or a horizontally scrolling card row when focus lands.
+
+Wiring `Escape` to flip the card back makes a big difference if someone is tabbing through a row of cards and wants to close one without tabbing past all the links to reach the flip-back button.
+
+A 700ms 3D rotation is the kind of motion that bothers people who have reduced motion enabled. You do not have to disable the card flip itself, just take out the spin:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  .inner {
+    transition-duration: 0.01ms;
+  }
+}
+```
+
+With that in place, activating the card still swaps to the back face, toggles `inert`, and moves focus, without spinning anything across the screen. Using `0.01ms` instead of `0s` also keeps any `transitionend` listeners working if you ever add them later.

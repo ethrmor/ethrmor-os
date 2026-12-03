@@ -10,7 +10,7 @@ const tags = [...new Set(posts.flatMap((post) => post.data.tags ?? []))].sort();
 <BaseLayout title='Writing' description='Notes on CSS, interaction details, and the things I am building.'>
 	<header class='page-head'>
 		<h1>Writing</h1>
-		<p>Notes on CSS, interaction details, and whatever I'm building at the moment. Short, practical, and usually written right after I figured something out.</p>
+		<p>Notes on CSS and front-end details, usually written right after I figured something out.</p>
 		{
 			tags.length > 0 && (
 				<p class='tags'>

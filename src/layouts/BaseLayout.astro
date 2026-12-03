@@ -66,7 +66,7 @@ const fullTitle = title === SITE_TITLE ? title : `${title} | ${SITE_TITLE}`;
 				// Set the theme on the incoming page before it is swapped in. Setting it
 				// afterwards lets the page render one frame in light mode (a white flash).
 				document.addEventListener('astro:before-swap', (event) => apply(event.newDocument));
-				matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply);
+				matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => apply());
 			})();
 		</script>
 

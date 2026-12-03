@@ -1,0 +1,95 @@
+---
+title: 'A breakout layout with named grid lines and subgrid'
+description: 'One grid with named lines, so text stays at a readable width while code blocks and card rows run wider.'
+pubDate: 'September 14 2024'
+tags: ['css']
+---
+
+Most pages start with a centered wrapper: `max-width: 66ch`, `margin-inline: auto`, and some horizontal padding. That works until you want a code block slightly wider than the prose around it, or a horizontal row of cards that runs edge to edge.
+
+At that point you have two bad options. You can close the wrapper, render the wide element, and open another wrapper, which falls apart inside Markdown where you do not control the surrounding HTML. Or you can reach for `width: 100vw` with negative margins, which causes horizontal scrollbars on any OS that renders classic scrollbars.
+
+One grid with named lines handles both cases.
+
+## Named lines and collapsing tracks
+
+On this site, `<main>` gets a `.layout-grid` class with nine columns defined by five symmetric pairs of named lines: `full`, `bleed`, `feature`, `popout`, and `content`.
+
+```css
+:root {
+  --grid-gap: clamp(1.25rem, 6vw, 3rem);
+  --grid-full: minmax(var(--grid-gap), 1fr);
+  --grid-bleed: minmax(0, 5rem);
+  --grid-feature: minmax(0, 4rem);
+  --grid-popout: minmax(0, 2rem);
+  --grid-content: min(66ch, 100% - var(--grid-gap) * 2);
+}
+
+.layout-grid {
+  display: grid;
+  grid-template-columns:
+    [full-start] var(--grid-full)
+    [bleed-start] var(--grid-bleed)
+    [feature-start] var(--grid-feature)
+    [popout-start] var(--grid-popout)
+    [content-start] var(--grid-content) [content-end]
+    var(--grid-popout) [popout-end]
+    var(--grid-feature) [feature-end]
+    var(--grid-bleed) [bleed-end]
+    var(--grid-full) [full-end];
+}
+```
+
+The sizing order matters when the viewport shrinks. The middle `content` track tries to stay at `66ch`, capped at `100% - var(--grid-gap) * 2` so it never overflows small screens. Every track between `content` and `full` uses `minmax(0, ...)` so those breakout tracks collapse to zero first as space gets tight. The outer `full` tracks use `minmax(var(--grid-gap), 1fr)`, which means they soak up extra space on wide monitors and still keep a minimum gutter on phones.
+
+## Breaking out of the column
+
+When a grid has line names ending in `-start` and `-end`, CSS automatically creates a named area you can reference by its base name. So `grid-column: content` is shorthand for `content-start / content-end`.
+
+Everything inside the grid defaults to the reading column, and utility classes opt specific elements into wider tracks:
+
+```css
+:is(.layout-grid, .full) > * {
+  grid-column: content;
+}
+
+.popout {
+  grid-column: popout;
+}
+
+.feature {
+  grid-column: feature;
+}
+
+.bleed {
+  grid-column: bleed;
+}
+
+.full {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: full;
+}
+```
+
+For blog posts, this pays off right away. The `<article>` wraps rendered Markdown, so every paragraph, list, and heading lands in `content` without needing a class. To give code blocks a little extra room so lines wrap less often, one rule in the post layout handles all of them:
+
+```css
+.prose :global(pre) {
+  grid-column: popout;
+}
+```
+
+On wide viewports, every `<pre>` extends `2rem` past the prose on both sides. On a phone, `--grid-popout` collapses to `0`, so the code block sits flush with the text above and below it without any media queries.
+
+## Keeping nested sections aligned with subgrid
+
+The `.full` rule is the one I lean on most. Without `subgrid`, putting a `<section>` or `<article>` inside `.layout-grid` creates a new formatting context, and its children can no longer see the named lines.
+
+Setting `grid-column: full` along with `grid-template-columns: subgrid` on `.full` passes all nine tracks and all ten line names straight through to the element's direct children. That is how `<article class="full prose">` lets Markdown elements sit directly on the page grid.
+
+It also works for full-bleed sections whose headings still need to line up with the rest of the page. On the home page, the project cards live inside a `.full` section. The heading and scroll buttons sit in the default `content` track, while the card list itself spans `grid-column: full` from viewport edge to viewport edge. Because the list uses `--grid-content` to calculate its left padding (`calc((100% - var(--grid-content)) / 2)`), the first card starts on the exact same vertical line as the heading above it, and when you scroll horizontally, cards run all the way to the edge of the screen.
+
+The same `.layout-grid` class sits on `<header>` too, so the wordmark and navigation links share the exact same left and right edges as the content below.
+
+One detail to watch out for: `subgrid` only hands down tracks to direct children. If you add an intermediate wrapper `<div>` inside a `.full` section and forget to give it `.full` as well, its children stop seeing the named lines. Keeping wrapper divs to a minimum (or putting `.full` on any structural container that needs to pass the grid down) avoids surprises.

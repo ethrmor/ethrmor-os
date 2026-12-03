@@ -5,49 +5,40 @@ pubDate: 'April 2 2024'
 tags: ['html', 'css']
 ---
 
-The :has() pseudo-class in CSS is a powerful new selector that allows you to target elements based on the presence of other descendent elements. One creative use case is applying a hover effect that changes the opacity of sibling elements while leaving the hovered element untouched.
+When you have a row of links or cards, dimming every item except the one under the pointer is a nice way to focus attention without changing layout or adding borders.
 
-This effect can be useful for drawing attention to the hovered element on a page with many similar elements like product tiles or image galleries. By subtly fading out the other elements, the hovered element stands out more prominently.
+Before `:has()`, the usual CSS trick was writing `.menu:hover .menu-item:not(:hover)`. That mostly worked, except for one annoying flaw: if there is a `gap` between items, moving your cursor into the empty space between two links still triggers `.menu:hover`, so every link in the row dims at once.
 
-Here's how you can implement this technique:
+With `:has()`, you can tie the rule to an actual item being hovered instead of the parent box.
 
 ```html
-<!-- HTML -->
 <nav class="menu">
   <a class="menu-item" href="/">Home</a>
   <a class="menu-item" href="/blog">Blog</a>
   <a class="menu-item" href="/projects">Projects</a>
   <a class="menu-item" href="/contact">Contact</a>
 </nav>
-
-<!-- CSS -->
-<style>
-  .menu {
-    display: flex;
-    gap: 1rem;
-  }
-
-  .menu-item {
-    transition: opacity 300ms;
-  }
-
-  .container:has(.menu-item:hover) .item:not(:hover) {
-    opacity: 0.5;
-  }
-</style>
 ```
 
-In this example, we have a container with multiple child <code>.item</code> elements laid out horizontally using <code>display: flex</code>.
+```css
+.menu {
+  display: flex;
+  gap: 1rem;
+}
 
-The key lies in the CSS selector <code>.container:has(.item:hover) .item:not(:hover)</code>. Let's break it down:
+.menu-item {
+  transition: opacity 250ms ease-out;
+}
 
-1. <code>.container:has(.item:hover)</code> targets the container element if it has a child .item that is being hovered over.
-1. <code>.item:not(:hover)</code> selects all .item elements that are not currently being hovered over. By combining these
-   two selectors, we can apply styles (in this case opacity: 0.5) to all .item elements that are not being hovered over,
-   but only when one of the other .item elements is being hovered over.
+@media (hover: hover) {
+  .menu:has(.menu-item:hover) .menu-item:not(:hover) {
+    opacity: 0.45;
+  }
+}
+```
 
-The transition property is added to create a smooth opacity change when hovering over elements.
+The selector has two parts. `.menu:has(.menu-item:hover)` only matches the `<nav>` while the pointer is actually over one of its `.menu-item` children. Once that condition is true, `.menu-item:not(:hover)` selects all the sibling links and drops their opacity. Move your pointer into the `gap` between links and `:has(.menu-item:hover)` stops matching, so nothing flickers out.
 
-This technique opens up possibilities for creative hover effects that can enhance user experience and draw attention to important elements on a page.
+I wrap the rule in `@media (hover: hover)` because touch devices sometimes leave `:hover` stuck on a link after a tap. Without that media query, tapping a link or backing out of a page on a phone can leave the rest of the nav sitting at `0.45` opacity.
 
-Keep in mind that the :has() pseudo-class has limited browser support at the moment, so you may need to use vendor prefixes or provide fallbacks for older browsers. Additionally, this effect can be further customized by adjusting the opacity value or applying other styles to the affected elements.
+Browser support is no longer a reason to avoid this. `:has()` works across Chrome, Safari, Edge, and Firefox without any vendor prefixes. Even if someone visits on an old browser that ignores the selector, the links still work and nothing breaks; they just skip the dimming effect.
