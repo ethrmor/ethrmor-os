@@ -5,7 +5,7 @@ import ThemeToggle from './ThemeToggle.astro';
 ---
 
 <header class='site-header layout-grid'>
-	<nav class='bleed' aria-label='Main'>
+	<nav aria-label='Main'>
 		<a href='/' class='wordmark' aria-label='Ethan Morris, home'>
 			<span class='bracket' aria-hidden='true'>&lt;</span>ethrmor<span class='bracket' aria-hidden='true'
 				>&nbsp;/&gt;</span
@@ -80,6 +80,8 @@ import ThemeToggle from './ThemeToggle.astro';
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
+		/* Pull the theme icon out so its glyph, not its hit area, meets the column edge. */
+		margin-right: -0.5625rem;
 	}
 	.icon-link {
 		display: grid;

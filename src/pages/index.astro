@@ -68,6 +68,7 @@ const projects = (await getCollection('projects')).sort(
 	}
 	.now {
 		display: grid;
+		max-width: none !important;
 		grid-template-columns: auto 1fr;
 		align-items: baseline;
 		gap: 0.15rem 1rem;
@@ -84,9 +85,6 @@ const projects = (await getCollection('projects')).sort(
 		gap: 0.45em;
 		color: var(--accent-ink);
 		font-weight: 700;
-	}
-	.now {
-		max-width: 62ch !important;
 	}
 	.now-date {
 		grid-column: 2;
